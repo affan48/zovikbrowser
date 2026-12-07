@@ -4,6 +4,6 @@
     "strict": true, "jsx": "react-jsx", "noEmit": true, "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src/renderer", "src/shared", "vite.config.mts"]
+  "include": ["src/renderer", "src/shared", "vite.config.mts", "search/ui", "search/vite.config.mts"]
 }
 

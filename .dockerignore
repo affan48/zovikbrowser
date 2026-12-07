@@ -1,0 +1,11 @@
+
+.git
+node_modules
+dist
+dist-electron
+dist-search
+.runtime
+.npm-cache
+.electron-cache
+**/__pycache__
+**/.env

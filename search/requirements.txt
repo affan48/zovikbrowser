@@ -1,0 +1,6 @@
+
+Scrapy==2.20.0
+FastAPI==0.165.2
+uvicorn==0.56.0
+protego==0.7.0
+defusedxml==0.7.1

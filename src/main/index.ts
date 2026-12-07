@@ -3,8 +3,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createBrowserWindow } from './window';
 
-const smoke = process.argv.includes('--zovik-smoke');
-const dataPath = join(app.getAppPath(), '.runtime', smoke ? 'smoke' : 'profile');
+const publicSmoke = process.argv.includes('--zovik-public-smoke');
+const searchSmoke = process.argv.includes('--zovik-search-smoke');
+const smoke = process.argv.includes('--zovik-smoke') || publicSmoke || searchSmoke;
+const dataPath = join(app.getAppPath(), '.runtime', searchSmoke ? 'search-smoke' : publicSmoke ? 'public-smoke' : smoke ? 'smoke' : 'profile');
 mkdirSync(dataPath, { recursive: true });
 app.setPath('userData', dataPath);
 app.setPath('sessionData', dataPath);
@@ -22,8 +24,14 @@ if (!smoke && !app.requestSingleInstanceLock()) {
       browser.window.focus();
     });
     if (smoke) {
-      const { runSmoke } = await import('./smoke.js');
-      await runSmoke(browser);
+      if (searchSmoke) {
+        const { runSearchSmoke } = await import('./search-smoke.js');
+        await runSearchSmoke(browser);
+      } else {
+        const { runSmoke, runPublicSmoke } = await import('./smoke.js');
+        if (publicSmoke) await runPublicSmoke(browser);
+        else await runSmoke(browser);
+      }
       browser.window.destroy();
       app.exit(0);
     }

@@ -5,3 +5,7 @@ dist-electron/
 .npm-cache/
 .electron-cache/
 
+dist-search/
+__pycache__/
+*.py[cod]
+.env

@@ -2,6 +2,7 @@ import type { Session, WebContents } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, relative } from 'node:path';
 import { permitsWebsiteUrl } from './navigation';
+import type { Permissions } from './permissions';
 
 export const rendererPreferences = {
   sandbox: true,
@@ -13,9 +14,13 @@ export const rendererPreferences = {
   webviewTag: false,
 };
 
-export function restrictSession(session: Session, allowRequest: (url: string) => boolean) {
-  session.setPermissionRequestHandler((_contents, _permission, reply) => reply(false));
-  session.setPermissionCheckHandler(() => false);
+export function restrictSession(session: Session, allowRequest: (url: string) => boolean, permissions?: Permissions) {
+  session.setPermissionRequestHandler((contents, permission, reply, details) => {
+    reply(permissions?.allows(contents, permission, details.requestingUrl, details.isMainFrame) === true);
+  });
+  session.setPermissionCheckHandler((contents, permission, origin, details) =>
+    permissions?.allows(contents, permission, origin, details.isMainFrame) === true &&
+    (!details.requestingUrl || permissions.allows(contents, permission, details.requestingUrl, details.isMainFrame)));
   session.setDevicePermissionHandler(() => false);
   session.on('will-download', (event) => event.preventDefault());
   session.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, ({ url }, reply) => {

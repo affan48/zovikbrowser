@@ -1,0 +1,31 @@
+
+name: zovik-search
+services:
+  api:
+    image: zovik-search:prototype
+    build:
+      context: ..
+      dockerfile: search/Dockerfile
+    environment:
+      ZOVIK_ADMIN_TOKEN: ${ZOVIK_ADMIN_TOKEN:-}
+    ports:
+      - "127.0.0.1:8742:8742"
+    volumes:
+      - search-state:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+  worker:
+    image: zovik-search:prototype
+    depends_on:
+      - api
+    command: ["python", "-m", "zovik_search.cli", "worker"]
+    volumes:
+      - search-state:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  search-state:

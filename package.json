@@ -9,13 +9,17 @@
     "start": "electron .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
-    "test": "tsc -p tsconfig.electron.json && node --test tests/navigation.test.mjs",
-    "test:desktop": "electron . --zovik-smoke"
+    "test": "tsc -p tsconfig.electron.json && node --test tests/navigation.test.mjs tests/phase-two.test.mjs tests/search-provider.test.mjs",
+    "test:desktop": "electron . --zovik-smoke",
+    "test:public": "electron . --zovik-public-smoke",
+    "build:search": "vite build --config search/vite.config.mts",
+    "test:search-browser": "electron . --zovik-search-smoke"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
+    "lucide-react": "1.88.0",
     "react": "latest",
     "react-dom": "latest"
   },
