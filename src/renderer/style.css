@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #101114;
+  color: #e3e9ef;
+}
+
+.toolbar {
+  height: 66px;
+  background: #17191e;
+  border-bottom: 1px solid #323640;
+}
+
+.brand { font-weight: 750; letter-spacing: .18em; }
+.toolbar input, .toolbar button { height: 38px; border: 1px solid #424955; border-radius: 7px; }
+.toolbar input { background: #0e1014; min-width: 0; flex: 1; padding-inline: 12px; }
+.toolbar button { padding-inline: 12px; background: #252a32; cursor: pointer; }
+.toolbar button:hover:enabled { background: #343b46; }
+.toolbar button:disabled { opacity: .45; cursor: default; }
+.toolbar :focus-visible { outline: 2px solid #b9d9fc; outline-offset: 2px; }
+.status:empty { display: none; }
+.status { max-width: 12rem; color: #c3ccda; font-size: .88rem; }
+.landing { min-height: calc(100vh - 66px); padding: 24px; }
+.landing h1 { font-size: clamp(2rem, 5vw, 4rem); font-weight: 650; letter-spacing: -.055em; }
+.landing p { margin-top: 12px; color: #a9b4c2; }
+
