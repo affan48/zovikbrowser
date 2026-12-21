@@ -1,0 +1,40 @@
+appId: com.zovik.browser.personal.tor.experimental
+productName: ZOVIK Personal Tor Experimental
+artifactName: ZOVIK-Personal-Tor-Experimental-${version}-x64.exe
+extraMetadata:
+  name: zovik-personal-tor-experimental
+  productName: ZOVIK Personal Tor Experimental
+beforePack: ./scripts/check-personal-tor.mjs
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - '!dist-electron/**/*.map'
+  - '!dist-electron/main/tor-isolated-worker.js'
+  - '!dist-electron/main/tor-worker-channel.js'
+  - '!dist-electron/main/tor-worker-diagnostic.js'
+directories:
+  output: release/personal
+afterPack: ./scripts/check-search-package.mjs
+extraResources:
+  - from: .runtime/tor-bundle
+    to: tor-bundle
+    filter:
+      - tor-expert-bundle-windows-x86_64-16.0.4.tar.gz
+  - from: search/licenses
+    to: search-licenses
+  - from: .runtime/search-package/ZovikSearch
+    to: search-backend
+  - from: dist-search
+    to: search-ui
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  deleteAppDataOnUninstall: false
+win:
+  icon: zovik.ico
+  forceCodeSigning: true
+  target:
+    - target: nsis
+      arch: x64

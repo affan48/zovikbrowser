@@ -3,9 +3,11 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { engines } from '../shared/browser';
 import type { Preferences, Shortcut } from '../shared/browser';
 import { websiteUrl } from './navigation';
+import { performanceDefaults, settings } from './performance';
+import { zovikEndpoint } from './omnibox';
 
 const defaults: Preferences = {
-  theme: 'dark', engine: 'zovik', sidebar: false,
+  protection: 'standard', theme: 'dark', engine: 'zovik', sidebar: false, performance: performanceDefaults, searchOrigin: '',
   shortcuts: [
     { name: 'GitHub', url: 'https://github.com/' },
     { name: 'Wikipedia', url: 'https://www.wikipedia.org/' },
@@ -21,8 +23,14 @@ export function shortcut(name: unknown, address: unknown): Shortcut {
   return { name: name.trim(), url: websiteUrl(address, true).href };
 }
 
-export function createPreferences(path: string) {
-  let value = structuredClone(defaults);
+function savedOrigin(value: unknown): string {
+  if (typeof value !== 'string' || !value) return '';
+  try { return zovikEndpoint(value).origin; } catch { return ''; }
+}
+
+export function createPreferences(path: string, branded = false, ephemeral = false) {
+  const defaultEngine = branded ? 'branded' : defaults.engine;
+  let value: Preferences = { ...structuredClone(defaults), engine: defaultEngine };
   try {
     const saved = JSON.parse(readFileSync(path, 'utf8')) as Partial<Preferences> & { searchProviderVersion?: number };
     const shortcuts = Array.isArray(saved.shortcuts)
@@ -30,11 +38,15 @@ export function createPreferences(path: string) {
         try { return [shortcut(item?.name, item?.url)]; } catch { return []; }
       }) : value.shortcuts;
     value = {
+      protection: saved.protection === 'enhanced' || saved.protection === 'maximum' ? saved.protection : 'standard',
+      performance: settings(saved.performance),
+      searchOrigin: savedOrigin(saved.searchOrigin),
       theme: saved.theme === 'light' ? 'light' : 'dark',
       engine: saved.engine && Object.hasOwn(engines, saved.engine) &&
-        (saved.engine !== 'google' || saved.searchProviderVersion === 2) ? saved.engine : 'zovik',
+        (saved.engine !== 'google' || saved.searchProviderVersion === 4) &&
+        (saved.engine !== 'branded' || branded) ? saved.engine : defaultEngine,
       sidebar: saved.sidebar === true,
-      shortcuts,
+      shortcuts: ephemeral ? [] : shortcuts,
     };
   } catch {
     // Defaults also cover a first launch or damaged preferences.
@@ -44,8 +56,9 @@ export function createPreferences(path: string) {
     get: () => value,
     update(change: Partial<Preferences>) {
       const next = { ...value, ...change };
+      if (ephemeral) { value = next; return; }
       const temporary = path + '.tmp';
-      writeFileSync(temporary, JSON.stringify({ ...next, searchProviderVersion: 2 }, null, 2) + '\n');
+      writeFileSync(temporary, JSON.stringify({ ...next, searchProviderVersion: 4 }, null, 2) + '\n');
       renameSync(temporary, path);
       value = next;
     },

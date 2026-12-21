@@ -1,11 +1,105 @@
+# Dependencies, build output and local tooling
 node_modules/
+build/
+out/
 dist/
 dist-electron/
+dist-search/
+release/
+coverage/
+.vite/
+.cache/
+*.tsbuildinfo
 .runtime/
 .npm-cache/
 .electron-cache/
-
-dist-search/
+.venv/
+venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local configuration, authentication and signing material
 .env
+.env.*
+!.env.example
+!.env.sample
+.npmrc
+.netrc
+_netrc
+.secrets/
+secrets/
+credentials.json
+credentials.*.json
+*.credentials.json
+admin-token.txt
+*.p12
+*.pfx
+*.pem
+*.key
+*.keystore
+*.jks
+*.pgp
+*.gpg
+*.asc
+id_rsa
+id_ed25519
+
+# Browser profiles and user data
+user-data/
+userData/
+profiles/
+Default/
+Profile [0-9]*/
+Local State
+Cookies
+Cookies-journal
+History
+History-journal
+Login Data
+Web Data
+Bookmarks
+Preferences
+Sessions/
+Local Storage/
+Session Storage/
+IndexedDB/
+Service Worker/
+Cache/
+Code Cache/
+GPUCache/
+*.sqlite
+*.sqlite[0-9]
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite*-journal
+*.db
+*.db-*
+*.ldb
+*.warc
+*.warc.gz
+
+# Packaged binaries, diagnostic captures and crash reports
+*.exe
+*.msi
+*.msix
+*.dll
+*.asar
+*.blockmap
+*.7z
+*.log
+*.dmp
+*.mdmp
+*.dump
+*.pdb
+*.etl
+*.pcap
+*.pcapng
+*.har
+Crashpad/
+Crash Reports/
+Thumbs.db
+.DS_Store

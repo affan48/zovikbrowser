@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/search \
     ZOVIK_SEARCH_DB=/data/index.sqlite3 ZOVIK_SEARCH_UI=/app/dist-search
 WORKDIR /app
 RUN groupadd --system zovik && useradd --system --gid zovik zovik && install -d -o zovik -g zovik /data
-COPY search/requirements.txt ./search/requirements.txt
+COPY search/requirements.txt search/requirements-serve.txt ./search/
 RUN pip install --no-cache-dir -r search/requirements.txt
 COPY search/zovik_search ./search/zovik_search
 COPY --from=web /app/dist-search ./dist-search

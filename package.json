@@ -1,24 +1,38 @@
 {
   "name": "zovik-browser",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "productName": "ZOVIK Browser",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.electron.json && vite build",
-    "start": "electron .",
+    "start": "node scripts/start-browser.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
-    "test": "tsc -p tsconfig.electron.json && node --test tests/navigation.test.mjs tests/phase-two.test.mjs tests/search-provider.test.mjs",
+    "test": "tsc -p tsconfig.electron.json && node --test tests/navigation.test.mjs tests/phase-two.test.mjs tests/search-provider.test.mjs tests/performance.test.mjs tests/tor-worker-channel.test.mjs tests/provision-search.test.mjs tests/release.test.mjs tests/profile-release.test.mjs tests/update-policy.test.mjs",
     "test:desktop": "electron . --zovik-smoke",
+    "test:shield": "electron tests/shield-desktop.cjs",
+    "test:tor": "electron tests/tor-desktop.cjs",
+    "test:tor-isolation": "node tests/tor-isolation-windows.cjs",
+    "test:browser-data": "electron tests/browser-data-desktop.cjs",
+    "test:branded-search": "electron tests/branded-search-desktop.cjs",
     "test:public": "electron . --zovik-public-smoke",
     "build:search": "vite build --config search/vite.config.mts",
-    "test:search-browser": "electron . --zovik-search-smoke"
+    "build:search-backend": "node scripts/build-search-backend.mjs",
+    "build:windows-assets": "npm run build && npm run build:search && npm run build:search-backend",
+    "test:search-browser": "electron . --zovik-search-smoke",
+    "package:internal": "electron-builder --win nsis --x64 --publish never --config electron-builder.internal.yml",
+    "test:windows": "electron tests/windows-desktop.cjs",
+    "package:signed": "electron-builder --win nsis --x64 --publish never --config electron-builder.signed.cjs",
+    "test:vault": "electron tests/vault-desktop.cjs",
+    "test:identity": "electron tests/identity-desktop.cjs"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
+    "js-sha3": "0.16.0",
     "lucide-react": "1.88.0",
     "react": "latest",
     "react-dom": "latest"
@@ -28,11 +42,14 @@
     "@types/node": "^24",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "electron": "latest",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "eslint": "latest",
     "tailwindcss": "latest",
     "typescript": "latest",
     "typescript-eslint": "latest",
     "vite": "latest"
-  }
+  },
+  "description": "ZOVIK Browser with independent local search",
+  "author": "ZOVIK"
 }

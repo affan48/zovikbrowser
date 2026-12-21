@@ -13,7 +13,14 @@
 ## ZOVIK Search
 
 - Keep the search service modular under `search/`. Use Scrapy, FastAPI, SQLite FTS5, and the separate React and TypeScript frontend. Keep a replaceable index boundary for OpenSearch migration.
-- ZOVIK Search is the browser default. Alternative providers require an explicit choice. Never forward failed searches or fabricate results.
+- Independent ZOVIK Search is the browser default. Keep branded provider credentials in the main process and permit branded API requests only from the active normal Search tab. Bing, Brave Search, DuckDuckGo and independently operated ZOVIK Search require an explicit choice. Never forward failed searches to another provider. Block onion addresses before search routing.
 - Limit ZOVIKBot to anonymous public HTTP and HTTPS. Revalidate discovered URLs and every redirect, verify DNS answers, and pin the socket to an approved numeric address. Keep TLS verification enabled. Deny private, special-purpose and onion destinations, credentials and nonstandard ports.
 - Apply fail-closed robots handling, noindex, rate limits, crawl budgets and time and response-size limits. Do not execute received content. Index text and render snippets as text. Keep query logging off by default and protect administration with a locally configured secret.
 - Verify crawl and indexing statistics from the persisted database. Use a small permitted public crawl and local fixtures for testing before increasing crawl scope. Keep runtime indexes, secrets, virtual environments and caches out of Git.
+
+## Phase 3A resource controls
+
+- Benchmark an unchanged checkpoint before optimizing. Record test inputs and report measured process memory, CPU, latency, index size and output size. Separate live and suspended tab cases.
+- Keep browser security controls intact. Only background tabs that pass the suspension checks may release their renderer. Preserve eligible navigation history and protect private workspace boundaries.
+- The browser supervises the local search-serving API. Keep the crawler, archive importer and indexing jobs operator-started. Keep configured HTTPS search available and private queries out of the result cache. Windows distribution includes the search-serving runtime and frontend. Keep crawler tooling and runtime indexes out of the installer.
+- Keep crawl, import and SQLite budgets bounded. Require explicit archive selection and indexing rights confirmation before importing any records.

@@ -1,3 +1,5 @@
+import { enforceDownloadGate } from './downloads';
+import type { DownloadGate } from './downloads';
 import type { Session, WebContents } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { isAbsolute, relative } from 'node:path';
@@ -14,7 +16,7 @@ export const rendererPreferences = {
   webviewTag: false,
 };
 
-export function restrictSession(session: Session, allowRequest: (url: string) => boolean, permissions?: Permissions) {
+export function restrictSession(session: Session, allowRequest: (url: string) => boolean, permissions?: Permissions, downloadGate?: DownloadGate) {
   session.setPermissionRequestHandler((contents, permission, reply, details) => {
     reply(permissions?.allows(contents, permission, details.requestingUrl, details.isMainFrame) === true);
   });
@@ -22,14 +24,17 @@ export function restrictSession(session: Session, allowRequest: (url: string) =>
     permissions?.allows(contents, permission, origin, details.isMainFrame) === true &&
     (!details.requestingUrl || permissions.allows(contents, permission, details.requestingUrl, details.isMainFrame)));
   session.setDevicePermissionHandler(() => false);
-  session.on('will-download', (event) => event.preventDefault());
+  enforceDownloadGate(session, downloadGate);
   session.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, ({ url }, reply) => {
     reply({ cancel: !allowRequest(url) });
   });
 }
 
-export function restrictContents(contents: WebContents, allow: (url: string) => boolean) {
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+export function restrictContents(contents: WebContents, allow: (url: string) => boolean, popupBlocked?: () => void) {
+  contents.setWindowOpenHandler(() => {
+    try { popupBlocked?.(); } catch { /* Reporting cannot affect the deny decision. */ }
+    return { action: 'deny' };
+  });
   contents.on('will-attach-webview', (event) => event.preventDefault());
   contents.on('will-frame-navigate', (event) => {
     if (!allow(event.url)) event.preventDefault();

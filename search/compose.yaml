@@ -17,6 +17,7 @@ services:
     cap_drop:
       - ALL
   worker:
+    profiles: [crawl]
     image: zovik-search:prototype
     depends_on:
       - api

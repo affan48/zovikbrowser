@@ -1,0 +1,32 @@
+appId: com.zovik.browser
+productName: ZOVIK Browser
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - '!dist-electron/**/*.map'
+  - '!dist-electron/main/tor-isolated-worker.js'
+  - '!dist-electron/main/tor-worker-channel.js'
+  - '!dist-electron/main/tor-worker-diagnostic.js'
+directories:
+  output: release
+afterPack: ./scripts/check-search-package.mjs
+extraResources:
+  - from: search/licenses
+    to: search-licenses
+  - from: .runtime/search-package/ZovikSearch
+    to: search-backend
+  - from: dist-search
+    to: search-ui
+nsis:
+  include: scripts/browser-registration.nsh
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+win:
+  icon: zovik.ico
+  forceCodeSigning: true
+  target:
+    - target: nsis
+      arch: x64

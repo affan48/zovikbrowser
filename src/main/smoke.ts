@@ -1,8 +1,10 @@
-
+﻿
 import { app } from 'electron';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -72,6 +74,8 @@ export async function runSmoke(browser: Browser) {
     })`);
     assert.equal(heading, 'ZOVIK Browser');
     if (process.argv.includes('--zovik-capture')) {
+      browser.window.show();
+      await new Promise((resolve) => setTimeout(resolve, 900));
       const image = await shell.capturePage();
       writeFileSync(join(app.getPath('userData'), 'phase-two-preview.png'), image.toPNG());
     }
@@ -133,13 +137,25 @@ export async function runSmoke(browser: Browser) {
     await run(['navigate', url + '/reset']);
     assert.equal(first.state.error?.code, 'ERR_EMPTY_RESPONSE');
     assert.equal(first.view.getVisible(), false);
-    assert.match(await shell.executeJavaScript('document.querySelector("[role=alert]").innerText'), /ERR_EMPTY_RESPONSE/);
+    const errorText = await shell.executeJavaScript(`new Promise(resolve => {
+      let tries = 0;
+      function update() {
+        const text = document.querySelector('[role=alert]')?.innerText ?? '';
+        if (text.includes('ERR_EMPTY_RESPONSE') || ++tries >= 50) resolve(text);
+        else setTimeout(update, 25);
+      }
+      update();
+    })`);
+    assert.match(errorText, /ERR_EMPTY_RESPONSE/);
     await run(['navigate', url + '/second']);
 
     await run(['new', first.state.id]);
     const blank = active();
     assert.notEqual(blank.state.id, first.state.id);
     assert.equal(blank.state.url, '');
+    await run(['moveTab', blank.state.id, first.state.id]);
+    assert.deepEqual(browser.tabs().map((tab) => tab.state.id), [blank.state.id, first.state.id]);
+    assert.equal(active().state.id, blank.state.id);
     assert.equal(first.view.getVisible(), false);
     await run(['activate', first.state.id]);
     await run(['duplicate', first.state.id]);
@@ -148,8 +164,9 @@ export async function runSmoke(browser: Browser) {
     assert.equal(duplicate.contents.session, contents.session);
     assert.equal(duplicate.state.url, url + '/second');
     assert.equal(duplicate.state.canBack, true);
+    const closedRenderer = duplicate.contents;
     await run(['close', duplicate.state.id]);
-    assert.equal(duplicate.contents.isDestroyed(), true);
+    assert.equal(closedRenderer.isDestroyed(), true);
     await run(['reopen']);
     assert.equal(active().state.url, url + '/second');
     assert.equal(active().state.canBack, true);
@@ -228,6 +245,45 @@ export async function runSmoke(browser: Browser) {
     assert.equal(state().preferences.shortcuts.at(-1)?.name, 'Fixture shortcut');
     await run(['shortcutRemove', state().preferences.shortcuts.length - 1]);
     console.log('PASS Phase 2 desktop: tab lifecycle, metadata, history, reload, stop, navigation errors, permissions, private storage isolation and cleanup, resize, fullscreen, theme and shortcuts');
+
+    await assert.rejects(run(['suspend', first.state.id]), /protected/);
+    await run(['new', first.state.id]);
+    const lazy = active();
+    assert.equal(lazy.currentView, undefined);
+    await run(['excludeHost', '127.0.0.1']);
+    await assert.rejects(run(['suspend', first.state.id]), /protected/);
+    await run(['includeHost', '127.0.0.1']);
+    const before = first.contents;
+    const original = first.state.url;
+    const history = before.navigationHistory.length();
+    await until(() => !first.state.loading && !before.isLoading(), 'background page finished loading');
+    await run(['suspend', first.state.id]);
+    assert(first.state.suspended);
+    assert(before.isDestroyed());
+    assert.equal(first.currentView, undefined);
+    await run(['panel', 'performance']);
+    await run(['performanceSample']);
+    assert((state().performanceMetrics?.workingSetMiB ?? 0) > 0);
+    assert.equal(state().performanceMetrics?.suspendedTabs, 1);
+    await run(['activate', first.state.id]);
+    await until(() => !first.state.suspended && !first.state.loading && first.state.url === original, 'native restoration');
+    assert.notEqual(first.contents, before);
+    assert.equal(first.contents.navigationHistory.length(), history);
+    assert.equal(await first.contents.executeJavaScript('typeof window.zovik'), 'undefined');
+    console.log('PASS Phase 3A desktop: lazy blank tab, protected suspension, renderer release, history restoration and real process metrics');
+    const certificate = process.env.ZOVIK_TLS_FIXTURE_CERT;
+    const key = process.env.ZOVIK_TLS_FIXTURE_KEY;
+    if (certificate && key) {
+      const tls = createHttpsServer({ cert: readFileSync(certificate), key: readFileSync(key) },
+        (_request, response) => response.end('This response must not be rendered.'));
+      await new Promise<void>((resolve, reject) => { tls.once('error', reject); tls.listen(0, '127.0.0.1', resolve); });
+      try {
+        const address = tls.address() as AddressInfo;
+        await run(['navigate', 'https://127.0.0.1:' + address.port]);
+        assert.match(active().state.error?.code ?? '', /^ERR_CERT/);
+        console.log('PASS Chromium rejected the untrusted local TLS certificate');
+      } finally { tls.close(); }
+    }
   } finally {
     clearTimeout(timer);
     server.close();
@@ -251,9 +307,13 @@ export async function runPublicSmoke(browser: Browser) {
       const heading = await contents.executeJavaScript('document.title + " " + document.body.innerText.slice(0, 1000)');
       assert.match(heading, pattern);
       assert.equal(new URL(contents.getURL()).protocol, 'https:');
+      await until(() => !browser.active().state.loading, 'HTTPS page committed');
+      await browser.run(['panel', 'shield']);
+      assert.equal(browser.state().shield?.connection, 'https');
       console.log('PASS public HTTPS render: ' + contents.getURL() + ' | ' + contents.getTitle().slice(0, 80));
     }
   } finally {
     clearTimeout(timer);
   }
 }
+

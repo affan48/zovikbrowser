@@ -1,8 +1,11 @@
 
 import hmac
 import os
+import time
+from collections import OrderedDict
+from threading import Lock
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -11,20 +14,28 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import DATABASE, FRONTEND
-from .index import SQLiteIndex, initialize
-from .jobs import dashboard, enqueue, seed_delete, seed_put
+from .index import SQLiteIndex, connection, initialize
+from .jobs import MAX_SUBMISSION, change_control, dashboard, enqueue, retry, seed_delete, seed_put, submit
 
 
 class SearchQuery(BaseModel):
     q: Annotated[str, Field(max_length=512)] = ""
     page: Annotated[int, Field(ge=1, le=1000)] = 1
     size: Annotated[int, Field(ge=1, le=30)] = 10
+    literal: bool = False
 
 
 class SeedConfig(BaseModel):
     url: Annotated[str, Field(min_length=1, max_length=2048)]
     enabled: bool = True
     interval_hours: Annotated[int, Field(ge=24, le=8760)] = 168
+
+
+class URLSubmission(BaseModel):
+    urls: Annotated[list[Annotated[str, Field(min_length=1, max_length=2048)]], Field(min_length=1, max_length=MAX_SUBMISSION)]
+    kind: Literal["page", "sitemap"] = "page"
+    discover: bool = False
+    rights_confirmed: Literal[True]
 
 
 def create_app(path=DATABASE, frontend=FRONTEND, token=None, allowed_hosts=None):
@@ -62,6 +73,27 @@ def create_app(path=DATABASE, frontend=FRONTEND, token=None, allowed_hosts=None)
 
     privileged = [Depends(authorize)]
 
+    cache = OrderedDict()
+    lock = Lock()
+
+    @service.get("/api/health")
+    def health():
+        with connection(path) as db:
+            documents = db.execute("SELECT count(*) FROM documents").fetchone()[0]
+            job = db.execute("SELECT status FROM jobs ORDER BY id DESC LIMIT 1").fetchone()
+        sizes = (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm"))
+        def size(file):
+            try:
+                return file.stat().st_size
+            except FileNotFoundError:
+                return 0
+        return {"service": "zovik-search", "documents": documents, "frontendReady": (frontend / "index.html").is_file(),
+                "storageBytes": sum(size(file) for file in sizes), "crawler": job[0] if job else "idle"}
+
+    @service.post("/api/suggest")
+    def suggest(payload: SearchQuery):
+        return {"suggestions": index.suggest(payload.q)}
+
     @service.get("/api/search")
     def query(q: Annotated[str, Query(max_length=512)] = "",
               page: Annotated[int, Query(ge=1, le=1000)] = 1,
@@ -69,8 +101,24 @@ def create_app(path=DATABASE, frontend=FRONTEND, token=None, allowed_hosts=None)
         return index.search(q, page, size)
 
     @service.post("/api/search")
-    def search_body(payload: SearchQuery):
-        return index.search(payload.q, payload.page, payload.size)
+    def search_body(payload: SearchQuery, x_zovik_normal_cache: Annotated[str | None, Header()] = None):
+        if x_zovik_normal_cache != "1":
+            return index.search(payload.q, payload.page, payload.size, fallback=not payload.literal)
+        key = payload.q, payload.page, payload.size, not payload.literal
+        with lock:
+            now = time.monotonic()
+            for expired in [item for item, (expiry, _) in cache.items() if expiry <= now]:
+                del cache[expired]
+            if key in cache:
+                cache.move_to_end(key)
+                return cache[key][1]
+        result = index.search(*key)
+        with lock:
+            cache[key] = time.monotonic() + 8, result
+            cache.move_to_end(key)
+            if len(cache) > 64:
+                cache.popitem(last=False)
+        return result
 
     @service.get("/api/admin/status", dependencies=privileged)
     def status():
@@ -99,6 +147,28 @@ def create_app(path=DATABASE, frontend=FRONTEND, token=None, allowed_hosts=None)
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         return {"job": job}
+
+    @service.post("/api/admin/submissions", status_code=202, dependencies=privileged)
+    def submit_urls(payload: URLSubmission):
+        try:
+            return {"job": submit(path, payload.urls, sitemap=payload.kind == "sitemap", discover=payload.discover)}
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @service.post("/api/admin/retries/{job}", status_code=202, dependencies=privileged)
+    def retry_urls(job: int):
+        try:
+            return {"job": retry(path, job)}
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+
+    @service.post("/api/admin/crawls/{job}/{action}", status_code=204, dependencies=privileged)
+    def crawl_action(job: int, action: Literal["pause", "run", "cancel"]):
+        try:
+            change_control(path, job, action)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        return Response(status_code=204)
 
     if (frontend / "assets").is_dir():
         service.mount("/assets", StaticFiles(directory=frontend / "assets"), name="assets")

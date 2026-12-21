@@ -1,0 +1,5 @@
+extends: ./electron-builder.yml
+artifactName: ZOVIK-Internal-Unsigned-${version}-x64.exe
+win:
+  forceCodeSigning: false
+  signExecutable: false

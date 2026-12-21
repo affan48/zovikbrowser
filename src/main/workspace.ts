@@ -1,3 +1,4 @@
+import type { DownloadGate } from './downloads';
 
 import { session } from 'electron';
 import { randomUUID } from 'node:crypto';
@@ -7,17 +8,17 @@ import type { Tab, TabSnapshot } from './tab';
 
 export class Workspace {
   readonly browserSession: Electron.Session;
-  readonly permissions = new Permissions();
+
   readonly tabs: Tab[] = [];
   readonly closed: TabSnapshot[] = [];
   activeId = 0;
   private readonly pendingClosures = new Set<Promise<void>>();
 
-  constructor(readonly temporary: boolean) {
+  constructor(readonly temporary: boolean, downloadGate?: DownloadGate, readonly permissions = new Permissions()) {
     this.browserSession = temporary
       ? session.fromPartition('zovik-private-' + randomUUID(), { cache: false })
       : session.fromPartition('persist:zovik-normal');
-    restrictSession(this.browserSession, allowWebsiteRequest, this.permissions);
+    restrictSession(this.browserSession, allowWebsiteRequest, this.permissions, temporary ? undefined : downloadGate);
   }
 
   get active() { return this.tabs.find((tab) => tab.state.id === this.activeId); }
